@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRUD Firebase - Estudiantes</title>
+
+<style>
+* {
+  box-sizing: border-box;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: #f1f5f9;
+  padding: 30px;
+}
+
+.container {
+  max-width: 1000px;
+  margin: auto;
+  background: white;
+  padding: 30px;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px #0002;
+}
+
+h1, h2 {
+  color: #1e293b;
+  margin-bottom: 20px;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+button {
+  padding: 11px 16px;
+  border: none;
+  border-radius: 6px;
+  color: white;
+  cursor: pointer;
+  margin: 3px;
+}
+
+.guardar { background: #2563eb; }
+.editar { background: #16a34a; }
+.eliminar { background: #dc2626; }
+.cancelar { background: #64748b; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 25px;
+}
+
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}
+
+th {
+  background: #e2e8f0;
+}
+
+.tabla {
+  overflow-x: auto;
+}
+
+@media (max-width: 600px) {
+  body { padding: 10px; }
+  .container { padding: 15px; }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>CRUD de Estudiantes</h1>
+  <p>HTML + CSS + JavaScript + Firebase Firestore</p>
+
+  <h2>Registro de estudiantes</h2>
+
+  <form id="formulario">
+
+    <input type="hidden" id="id">
+
+    <input type="text" id="nombre" placeholder="Nombre completo" required>
+
+    <input type="email" id="correo" placeholder="Correo electrónico" required>
+
+    <input type="text" id="carrera" placeholder="Carrera profesional" required>
+
+    <button type="submit" class="guardar" id="btnGuardar">
+      Registrar estudiante
+    </button>
+
+    <button type="button" class="cancelar" id="btnCancelar" hidden>
+      Cancelar
+    </button>
+
+  </form>
+
+  <h2>Lista de estudiantes</h2>
+
+  <div class="tabla">
+    <table>
+      <thead>
+        <tr>
+          <th>Nombre</th>
+          <th>Correo</th>
+          <th>Carrera</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+
+      <tbody id="lista"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script type="module">
+
+// IMPORTAR FIREBASE (desde la CDN, para que funcione sin instalar nada)
+import { initializeApp } from
+  "https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js";
+
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  doc
+} from
+  "https://www.gstatic.com/firebasejs/12.5.0/firebase-firestore.js";
+
+// CONFIGURACIÓN FIREBASE
+const firebaseConfig = {
+  apiKey: "AIzaSyDgdaA3qjPZvpdgfSL_CQQ3coXmZbjFKn4",
+  authDomain: "undc-9c389.firebaseapp.com",
+  projectId: "undc-9c389",
+  storageBucket: "undc-9c389.firebasestorage.app",
+  messagingSenderId: "122609012293",
+  appId: "1:122609012293:web:8356395436b1abe98add2c"
+};
+
+// INICIALIZAR FIREBASE
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const estudiantes = collection(db, "estudiantes");
+
+// ELEMENTOS HTML
+const formulario = document.getElementById("formulario");
+const lista = document.getElementById("lista");
+const btnGuardar = document.getElementById("btnGuardar");
+const btnCancelar = document.getElementById("btnCancelar");
+
+// CREATE: REGISTRAR Y UPDATE: ACTUALIZAR
+formulario.addEventListener("submit", async (e) => {
+
+  e.preventDefault();
+
+  const id = document.getElementById("id").value;
+
+  const datos = {
+    nombre: document.getElementById("nombre").value.trim(),
+    correo: document.getElementById("correo").value.trim(),
+    carrera: document.getElementById("carrera").value.trim()
+  };
+
+  try {
+
+    if (id) {
+      await updateDoc(doc(db, "estudiantes", id), datos);
+      alert("Estudiante actualizado correctamente");
+    } else {
+      await addDoc(estudiantes, datos);
+      alert("Estudiante registrado correctamente");
+    }
+
+    limpiarFormulario();
+    listarEstudiantes();
+
+  } catch (error) {
+
+    alert("Error: " + error.message);
+    console.error(error);
+
+  }
+
+});
+
+// READ: LISTAR ESTUDIANTES
+async function listarEstudiantes() {
+
+  lista.innerHTML = "";
+
+  try {
+
+    const resultado = await getDocs(estudiantes);
+
+    resultado.forEach((documento) => {
+
+      const estudiante = documento.data();
+
+      const fila = document.createElement("tr");
+
+      [estudiante.nombre, estudiante.correo, estudiante.carrera]
+        .forEach(valor => {
+          const celda = document.createElement("td");
+          celda.textContent = valor || "";
+          fila.appendChild(celda);
+        });
+
+      const acciones = document.createElement("td");
+
+      const btnEditar = document.createElement("button");
+      btnEditar.textContent = "Editar";
+      btnEditar.className = "editar";
+      btnEditar.onclick = () => editarEstudiante(documento.id, estudiante);
+
+      const btnEliminar = document.createElement("button");
+      btnEliminar.textContent = "Eliminar";
+      btnEliminar.className = "eliminar";
+      btnEliminar.onclick = () => eliminarEstudiante(documento.id);
+
+      acciones.append(btnEditar, btnEliminar);
+      fila.appendChild(acciones);
+
+      lista.appendChild(fila);
+
+    });
+
+  } catch (error) {
+
+    console.error(error);
+    alert("Error al cargar estudiantes");
+
+  }
+
+}
+
+// EDITAR
+function editarEstudiante(id, estudiante) {
+
+  document.getElementById("id").value = id;
+
+  document.getElementById("nombre").value = estudiante.nombre;
+  document.getElementById("correo").value = estudiante.correo;
+  document.getElementById("carrera").value = estudiante.carrera;
+
+  btnGuardar.textContent = "Actualizar estudiante";
+  btnCancelar.hidden = false;
+
+}
+
+// DELETE: ELIMINAR
+async function eliminarEstudiante(id) {
+
+  if (!confirm("¿Desea eliminar este estudiante?")) return;
+
+  try {
+
+    await deleteDoc(doc(db, "estudiantes", id));
+
+    alert("Estudiante eliminado correctamente");
+
+    listarEstudiantes();
+
+  } catch (error) {
+
+    alert("Error al eliminar: " + error.message);
+
+  }
+
+}
+
+// LIMPIAR FORMULARIO
+function limpiarFormulario() {
+
+  formulario.reset();
+
+  document.getElementById("id").value = "";
+
+  btnGuardar.textContent = "Registrar estudiante";
+
+  btnCancelar.hidden = true;
+
+}
+
+// CANCELAR EDICIÓN
+btnCancelar.addEventListener("click", limpiarFormulario);
+
+// CARGAR DATOS AL INICIAR
+listarEstudiantes();
+
+</script>
+
+</body>
+</html>
